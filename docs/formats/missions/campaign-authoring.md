@@ -4,9 +4,13 @@ Part of: [Mission objectives and stunt zones](../missions.md).
 
 A campaign mission is not one file. It is assembled from shared, chapter, and mission reader
 scopes, a chapter world, two compiled animation archives, and one per-mission engine setup script.
-This page maps that bundle, its cross-file joins, and the whole-scope rules an external mod must
-follow. Detailed field references remain on the linked family pages. The census covers the 24
-story missions in the English retail data.
+This page maps that bundle and defines a safe authoring boundary for a Godot editor. Detailed field
+references remain on the linked family pages.
+
+The format facts cover the 24 story missions in the English retail data. The Godot project
+includes the lossless raw document, scalar editing, complete-scope export, and a typed
+`PLAYER_INIT` panel plus typed `aiv.zrd` roster starts. Other typed fields, dependency diagnostics,
+and the world preview remain the next authoring layer.
 
 ## Contents
 
@@ -16,6 +20,8 @@ story missions in the English retail data.
 - [Bundle reference](#bundle-reference)
 - [Cross-file joins](#cross-file-joins)
 - [Reader rules and edge cases](#reader-rules-and-edge-cases)
+- [Godot editor workflow](#godot-editor-workflow)
+- [Validation](#validation)
 - [Evidence & limits](#evidence--limits)
 
 ## At a glance
@@ -23,9 +29,14 @@ story missions in the English retail data.
 | Question | Answer |
 |---|---|
 | What identifies a mission? | A zero-based campaign `seq` resolves through shared `cm_sequence.zrd` to a chapter and mission address such as `C3/M01`. |
-| What is the mission reader scope? | The complete `ZBD/<chapter>/<mission>/zrdr.zbd`, containing 11 to 22 readers in the shipped campaign. |
-| What else does a mission load? | The chapter `gamez.zbd`, textures, chapter readers, `cam_anim.zbd`, mission `mis_anim.zbd`, shared readers, messages, and the mission's `support\<chapter>\<mission>.gw` setup script. |
+| What is the editable unit? | The complete mission reader scope, `ZBD/<chapter>/<mission>/zrdr.zbd`. It contains 11 to 22 readers in the shipped campaign. |
+| What does a preview also need? | The chapter `gamez.zbd`, textures, chapter readers, `cam_anim.zbd`, mission `mis_anim.zbd`, shared readers, messages, and the mission's `support\<chapter>\<mission>.gw` setup script. |
 | How does a mod replace mission readers? | A local `<mod>\<chapter>\<mission>\zrdr.zip` or unpacked `zrdr\` replaces the complete scope; missing readers do not fall back to retail. |
+| Where should an editor save? | A local external modding folder, normally `<mod>\<chapter>\<mission>\zrdr.zip`, with every retained reader stored as `*.zrd.json`. The generated full scope is not a distributable artifact. |
+| What should remain read-only first? | The chapter world, shared and chapter reader scopes, setup scripts, and compiled animation archives. They have wider effects or no current writer. |
+| Can the retail archive be overwritten? | No. CSVM reads extracted JSON from a modding folder; it has no `zrdr.zbd` writer, and the retail game does not read this override format. |
+| What can the editor change now? | Existing string and float leaves in any mission reader; typed `PLAYER_INIT` position, authored attitude, throttle, and speed; and each complete `aiv.zrd` block's position, yaw, team, and group. Lists, nulls, file membership, wider scopes, and compiled data remain read-only. |
+| Does the project include a Godot editor plugin? | Yes. The enabled **Campaign Missions** dock loads a user-owned install or disc image, selects one of the 24 missions, exposes its raw tree and typed start tabs, and exports the complete mission scope. |
 
 ## Conceptual model
 
@@ -167,10 +178,12 @@ lists, and nulls:
 - Both integer and float binary tags enter CSVM's model as `float`. A JSON override can preserve
   the runtime value and the stored float bits, but it cannot reconstruct which binary number tag
   the retail reader used.
-- An empty nested binary list becomes null. Replacing that nested null with an empty list changes
-  the extracted representation even where a consumer gives both the same meaning.
+- An empty nested binary list becomes null. Replacing that nested null with an empty list, such as
+  an empty `Godot.Collections.Array`, changes the extracted representation even where a consumer
+  gives both the same meaning.
 - An empty reader root is different: both a count-1 binary root and a JSON `null` root load as an
-  empty root list, so `ZrdrSet` exposes no distinction for a no-edit round trip to preserve.
+  empty root list, so `ZrdrSet` exposes no distinction for a no-edit round trip to preserve. The
+  editor writes an empty root as JSON `null`, matching the extracted form.
 
 The binary reader keeps archive table order. A generated ZIP can retain that order explicitly;
 directory enumeration does not promise it. A generated `zrdr.zip` should therefore keep the source
@@ -191,11 +204,143 @@ changes its meaning; intentional absence must remain absent.
 `AnimProgram` loads `cam_anim.zbd` and `mis_anim.zbd` first. A compiled definition wins when a
 reader definition has the same identity, and the compiled mission manifest filters reader-only
 definitions that are not part of that mission. Editing a mission's animation reader can therefore
-produce valid output with no visible change.
+produce valid output with no visible change. A successful parse of a changed `mis_anim.zrd`,
+`zepstate.zrd`, or mission-specific animation definition does not establish that it runs.
 
-`startanims.zrd` selects and orders existing animation names. JSON changes to `mis_anim.zrd`,
-`zepstate.zrd`, or mission-specific animation definitions can still be masked by the compiled
-archives, so a successful parse does not establish that the changed definition runs.
+The first editor should let `startanims.zrd` select and order existing animation names, but keep
+`mis_anim.zrd`, `zepstate.zrd`, and the mission-specific animation-definition readers read-only.
+Writable animation authoring needs an explicit compiled-archive strategy rather than a JSON panel
+alone.
+
+## Godot editor workflow
+
+The project enables `addons/campaign_mission_editor/plugin.cfg`. Open the `CSVM` project in the
+Godot 4.7 .NET editor and use the **Campaign Missions** dock. Its source picker accepts the same
+install folders, discs, `.iso` files, and raw-disc descriptors as a game launch. The mod-folder
+picker names an external output root; export is refused under either the source or the checkout.
+
+### Document model
+
+The Godot scene should be a view of a plain C# mission document, not the source of truth:
+
+| Layer | Responsibility |
+|---|---|
+| `CampaignMissionDocument` | Holds the campaign address and a deep copy of every mission `ZrdrFile` in source order. Its exporter owns complete-scope output and round-trip verification. |
+| Raw reader model | Keeps each `List<object?>` tree exactly, including unknown and duplicate entries. |
+| Typed adapters | `CampaignPlayerInit` exposes the complete player start. `CampaignRosterStarts` exposes each complete roster spawn prefix without assuming a fixed-width block. Both retain exact raw indexes. Future adapters use the same boundary for objectives, remaining roster fields, weather, targets, and entities. |
+| Preview nodes | Derived `Node3D` handles and overlays rebuilt from typed values. They are not saved as `.tscn` or `.tres` mission data. |
+| Diagnostics | Resolves world nodes, messages, AI nets, animation names, and cross-reader references continuously. |
+
+`CampaignMissionDocument`, the raw-tree dock, and the two start adapters are present. Preview
+nodes, continuous diagnostics, and the other typed adapters are not. The dock changes an existing
+string or finite float only when the replacement has the same type; it cannot add, remove,
+reorder, or reinterpret a value.
+
+Godot resources are useful for editor UI state, but they should not replace the raw reader model.
+A heterogeneous reader tree contains representations that an exported inspector property does not
+retain reliably, including duplicate keys, null nested lists, and unknown list shapes.
+
+Undo and redo should apply a typed edit to one raw-tree location, then rebuild the affected preview
+and diagnostics. Reconstructing the whole reader from typed fields would discard data the panel
+does not understand. Raw scalar edits do not yet participate in the Godot editor's undo history.
+
+### Import
+
+1. Let the user choose their own install or disc image and an external modding folder. Do not copy
+   retail data into the repository.
+2. Load shared `cm_sequence.zrd` and select a `CM` ordinal or storage address.
+3. Decode the complete retail mission reader scope with `ZrdrSet.Load`.
+4. Load the chapter world, textures, chapter readers, animation archives, messages, and setup
+   script as read-only dependencies.
+5. Build typed adapters over deep copies of the raw mission readers. Keep source names and entry
+   order beside them.
+6. Build the preview only after the `.gw` setup has selected the mission's world state. Startup
+   animation playback is optional, but its names and references can still be validated.
+
+The dock performs steps 1 through 3, deep-copies the selected scope, and builds the typed
+`PLAYER_INIT` and roster-start adapters from that copy. Read-only dependency loading, the other
+typed adapters, and preview construction remain unimplemented. Opening an existing mod scope is
+also not exposed yet. When it is, that scope must be treated as complete because that is how the
+runtime reads it.
+
+Imported or generated retail-derived data remains in memory or under the selected external
+modding folder. It does not belong under `CSVM/`, `docs/`, or a committed Godot resource.
+
+A shareable authoring project should contain only the author's changes, not unchanged readers
+copied from the retail archive. The editor can apply those changes to a recipient's own install
+and materialize the complete runtime scope locally. The full generated `zrdr.zip` is a local build
+product and must not be committed or published.
+
+### Editor surfaces
+
+The current dock gives every reader the same raw tree. Existing string and float cells are
+editable; list structure, nulls, file membership, and unsupported JSON value types are read-only.
+It also binds the last `PLAYER_INIT` occurrence, matching `ZrdrDict`'s consumer view, and keeps the
+exact raw path of each typed field. A missing, bare, truncated, or non-float record disables the
+panel with a diagnostic instead of constructing defaults.
+
+| Surface | Godot view | Typed behavior |
+|---|---|---|
+| `PLAYER_INIT` | Implemented numeric panel; player camera or aircraft handle remains planned | Edit position in metres, the full authored pitch/yaw/roll triple in degrees, throttle as a 0 to 1 fraction, and speed in metres per second. The raw speed field is the displayed speed divided by 0.1. The pending flag is visible and read-only. CSVM currently applies only yaw, but pitch and roll remain preserved and editable. |
+| `aiv.zrd` | Implemented roster-entry selector and numeric start tab; aircraft handles and chapter-net paths remain planned | Edit position, yaw, team, and mission-logic group when every block carries the complete six-slot prefix. Names, net ids, enabled/template flags, and variable-width tails remain raw. The `player` block is read-only because `PLAYER_INIT` places the human aircraft. Vehicle-definition and net validation remain planned. |
+| `zeppelins.zrd` | Zeppelin handles attached to existing world nodes | Edit position, yaw, pitch, motion limits, teams, targets, and damage records. |
+| `egen.zrd` | Host and origin overlays on existing nodes | Edit generator timing and references. The host remains a gamez node rather than a freely placed generator object. |
+| `location.zrd` | Named point handles | Preserve and edit the cockpit-map points even while the current flight UI has no authoring panel for them. |
+| `dzones.zrd` | Read-only gamez gate ribbons with enable, objective, and snapshot controls | Edit mission overrides, not gate geometry. |
+| `targets.zrd` | Node-selection and message-key table | Edit starting flags and labels. Offer an explicit mission-local copy when a mission inherits the chapter table. |
+| `objectives.zrd` | Ordered objective list or graph plus directive inspector | Preserve contiguous numbering, raw directive order, unknown directives, and target paths. |
+| `weather.zrd` | Environment controls and zone preview | Edit typed atmospheric values while retaining unknown blocks. |
+| `startanims.zrd` | Ordered name list | Select and reorder existing animation names. |
+| `map.zrd`, `net.zrd`, animation readers | Raw tree or read-only typed summary | Preserve without promising a visible campaign effect. |
+| `.gw`, gamez, chapter readers, compiled anims | Read-only dependency browser | Show what controls a value and where a wider-scope edit would belong. |
+
+Applying an unchanged displayed speed does not recalculate its raw field. This preserves authored
+float bits even when multiplying by 0.1 underflows or cannot round-trip through the displayed
+metres-per-second value.
+
+### Export
+
+`CampaignMissionDocument` performs steps 1 through 3 below and enforces the local-output boundary
+in step 6. Steps 4 and 5 remain validation and launch work.
+
+1. Serialize the complete mission reader scope as nested JSON arrays. Retain every unedited file
+   and every unedited raw subtree. Write an empty top-level reader as JSON `null`.
+2. Write a temporary `<mod>\<chapter>\<mission>\zrdr.zip` with entries in source order, then
+   replace the destination atomically. Refuse to overwrite a preferred unpacked `zrdr\` sibling
+   because ownership selection is not implemented.
+3. Reopen the generated archive with `ZrdrSet.FromExtracted` and compare names, tree shapes,
+   values, nulls, order, and float bits against the in-memory document.
+4. Run each typed reader used by the edited surfaces and report every failure before offering a
+   test launch.
+5. Launch CSVM with `--mod-folder=<folder>` and the selected campaign position. Never write into
+   the retail install or repack its `zrdr.zbd`.
+6. Keep the generated complete archive local. Save or distribute only an author-owned delta that
+   another user can apply to their own retail data.
+
+## Validation
+
+A mission editor is ready to save only when all of these checks pass:
+
+- The exported scope reopens and contains every retained reader under a `*.zrd.json` name.
+- A no-edit import/export changes no reader tree, file name, file order, null, or float bit.
+- `ObjectiveScript`, `AiSkills`, `WeatherState`, `MissionTargets`, `Zeppelins`,
+  `EnemyGenerators`, `CampaignDangerZones`, and `AnimProgram` can read the relevant output.
+- Every edited node, target, generator host, entity part, AI net, animation, sound group, and
+  message key resolves in the same bundle.
+- Objective numbering remains contiguous and every displayed objective has a valid identity.
+- The external mod scope survives a real campaign load, not only an isolated parser test.
+
+The no-edit round trip is the primary safety test. A typed panel that looks correct but rewrites
+unknown data is not a lossless editor.
+
+The engine-free unit surface uses invented reader trees to cover deep-copy isolation,
+type-preserving scalar edits, complete entry order, duplicate-name renames, empty-reader `null`,
+negative zero, a subnormal float, unpacked-scope refusal, external-output guards, temporary-file
+cleanup, and reopen verification. `CampaignPlayerInit` tests cover last-duplicate selection,
+malformed records, exact raw-leaf edits, validation before mutation, and agreement with
+`SpawnPoints.LoadPlayerInit`. `CampaignRosterStarts` tests cover variable-width tails, malformed
+prefixes, exact raw-leaf edits, validation before mutation, and agreement with the `AiSkills`
+roster accessors. A real campaign launch remains required.
 
 ## Evidence & limits
 
@@ -207,6 +352,14 @@ presence only, not retail payloads.
 `ZrdrZbd.cs` establishes the binary value model and table order. `Zrdr.cs` establishes the
 accepted `*.zrd.json` mod names. `GameData.cs` and `ModdingFolderTests.cs` establish whole-archive
 replacement; the test's one-file mission override has its edited `pickups.zrd` and no
-`objectives.zrd`. `AnimProgram.cs` establishes compiled-first animation precedence.
+`objectives.zrd`. `CampaignMissionDocument.cs` owns raw edits, complete-scope JSON ZIP output, and
+reopen comparison. `CampaignPlayerInit.cs` owns the exact-index typed player-start view and its
+speed conversion. `CampaignRosterStarts.cs` owns exact-index roster-start views.
+`CampaignMissionEditorPlugin.cs` owns the Godot dock. `AnimProgram.cs` establishes compiled-first
+animation precedence.
 
-The census covers one English retail data set.
+The editor targets CSVM's external modding path only. It does not define a binary writer for the
+original game, compiled animation authoring, chapter-world editing, a shared-scope campaign
+rewrite, typed mission fields beyond `PLAYER_INIT` and the `aiv.zrd` spawn prefix, dependency
+diagnostics, world preview, mod-scope import, or editor undo. The census covers one English retail
+data set.
