@@ -27,6 +27,7 @@ public sealed class AnimProgram
     private readonly List<string> _missionLibrarySkipped = new();
     private readonly SortedSet<string> _sharedFilesSkipped = new(StringComparer.OrdinalIgnoreCase);
     private readonly SortedSet<string> _chapterFilesSkipped = new(StringComparer.OrdinalIgnoreCase);
+    private readonly bool _mergeReaderState;
 
     private readonly Dictionary<string, List<AnimDefinition>> _byAnimName =
         new(StringComparer.OrdinalIgnoreCase);
@@ -35,6 +36,11 @@ public sealed class AnimProgram
     // its own source carries (see Add).
     private readonly Dictionary<string, AnimDefinition> _seen =
         new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Creates an empty animation program.</summary>
+    public AnimProgram() : this(mergeReaderState: true) { }
+
+    private AnimProgram(bool mergeReaderState) => _mergeReaderState = mergeReaderState;
 
     /// <summary>Every definition, compiled-preferred, in load order. Read-only by type as well as
     /// by convention: one program is shared by every runtime bound from it, and may be shared by
@@ -80,9 +86,15 @@ public sealed class AnimProgram
     /// compiled from <paramref name="admitArchive"/> (another mission's) where that carries it.</summary>
     public static AnimProgram Load(ZrdrSet sharedZrdr, ZrdrSet chapterZrdr, ZrdrSet missionZrdr,
         AnimArchive? chapterAnim, AnimArchive? missionAnim, IReadOnlyCollection<string>? admit = null,
-        AnimArchive? admitArchive = null)
+        AnimArchive? admitArchive = null) =>
+        LoadCore(sharedZrdr, chapterZrdr, missionZrdr, chapterAnim, missionAnim, admit, admitArchive,
+            mergeReaderState: true);
+
+    private static AnimProgram LoadCore(ZrdrSet sharedZrdr, ZrdrSet chapterZrdr, ZrdrSet missionZrdr,
+        AnimArchive? chapterAnim, AnimArchive? missionAnim, IReadOnlyCollection<string>? admit,
+        AnimArchive? admitArchive, bool mergeReaderState)
     {
-        var program = new AnimProgram();
+        var program = new AnimProgram(mergeReaderState);
         var everyShared = admit is { Count: > 0 } ? new AnimProgram() : null;
 
         // Compiled first, so it wins every collision.
@@ -262,6 +274,13 @@ public sealed class AnimProgram
         return def.Archive.Script(def.SiScriptIds[slot]);
     }
 
+    // Inspection uses the same lookup and gates without changing cached compiled definitions.
+    // Its reader-only state is incomplete, so never bind it as a runtime program.
+    internal static AnimProgram LoadForInspection(ZrdrSet sharedZrdr, ZrdrSet chapterZrdr, ZrdrSet missionZrdr,
+        AnimArchive? chapterAnim, AnimArchive? missionAnim) =>
+        LoadCore(sharedZrdr, chapterZrdr, missionZrdr, chapterAnim, missionAnim, admit: null,
+            admitArchive: null, mergeReaderState: false);
+
     /// <summary>A program over definitions built in code, for a suite that drives the runtime on
     /// authored event shapes rather than on a mission's archives. Same dedup rule as a loaded
     /// program; nothing here reads an archive, so the defs carry no SI scripts.</summary>
@@ -374,7 +393,8 @@ public sealed class AnimProgram
             // PERSIST_LOG lives only in the reader form, so a def whose compiled twin won this
             // key would lose the flag and cross no mission boundary. Only ever set, never clear:
             // Subset re-Adds the same objects, and the two sources are one authored definition.
-            kept.PersistLog |= def.PersistLog;
+            if (_mergeReaderState)
+                kept.PersistLog |= def.PersistLog;
             return;
         }
 

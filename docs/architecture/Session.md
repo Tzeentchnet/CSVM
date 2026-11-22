@@ -159,9 +159,9 @@ A campaign mission's danger zones: every `dzpathN` node of the chapter world, as
 against the world's gate geometry (null when none resolve), so a zone no objective names still photographs (CM16 names none).
 That file's `objective_numbers` and `nosnapshot` ride on each armed zone and `TryZone` answers them: that
 number is the zone's completed-objective bit and names the scrapbook photograph it writes. A zone is
-a route ribbon plus a material-matched pair of gate polygons, crossed by a segment passing inside
-each in either order, the rule `Flight/Modes/StuntMission.cs` reads off `ia.json`'s zone list; the two differ by authoring surface, not by mechanism. Crossings are tracked per human, each with its own previous position.
-Gate decode: [../formats/missions.md](../formats/missions.md).
+a route ribbon plus a material-matched pair of gate polygons, crossed in either order, as in
+`Flight/Modes/StuntMission.cs`. Crossings track each human's previous position. `HasGateGeometry`
+exposes the same first-node gate read to the editor. Decode: [../formats/missions.md](../formats/missions.md).
 
 ## src/Session/Campaign/CampaignSnapshot.cs
 The campaign Danger Zone photograph through `Flight/Modes/DangerZonePhotograph.cs`, written into the flying profile's
@@ -507,7 +507,7 @@ host flies its own take-off path held to the decoded release point. Doors play t
 scoped to the host, `GrantWaveCapacity` is the one credit, and `NotifyHostDied` starts the wreck
 grace. `AircraftLaunched` reports each aircraft launch; after `Replicate` the spawner refuses the
 cycles' own and `LaunchReplicated` builds the host's. Every drop, launch and door prints an `egen:`
-line. Decode: [../formats/mission-entities/enemy-generators.md](../formats/mission-entities/enemy-generators.md).
+line. The editor preview shares the surface launch's world-up lift, `SurfaceLaunchLift`. Decode: [../formats/mission-entities/enemy-generators.md](../formats/mission-entities/enemy-generators.md).
 
 ## src/Session/World/ZeppelinRuntime.cs
 Runs a mission's zeppelins behind `--zeppelins`: a `ZeppelinDef` whose node and net resolve is

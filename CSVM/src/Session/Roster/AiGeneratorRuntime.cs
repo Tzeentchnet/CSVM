@@ -57,14 +57,15 @@ public sealed partial class AiGeneratorRuntime : Node
     /// <summary>The most recent spawn's net pick, per generator node.</summary>
     public readonly Dictionary<string, string> SpawnedNet = new(StringComparer.OrdinalIgnoreCase);
 
+    // A surface launch sits this far above its first take-off path point and opens the throttle
+    // a carrier drop closes (FUN_00451bf0's multi-point branch).
+    internal const float SurfaceLaunchLift = 0.2f;
+
     // The mission-script host's one credit callback. 801 to 803 live in the same host in the
     // original and reactivate the first still-deactivated bhat aircraft, which CampaignDirector
     // answers from its own link in this chain.
     private const int CreditCallbackCode = 800;
 
-    // A surface launch is placed this far above its first take-off path point, and opens the
-    // throttle where a carrier drop closes it (FUN_00451bf0's multi-point branch).
-    private const float SurfaceLaunchLift = 0.2f;
     private const float SurfaceLaunchThrottle = 1f;
 
     // How far along a take-off path the loader will look. The shipped paths run 4 to 6 points;
