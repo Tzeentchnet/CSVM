@@ -273,5 +273,5 @@ Generated worlds: the desert, island and plains biomes live on the genworld bran
 
 Career mode phases 1 to 5 are closed (PLAN-career-loop, PLAN-career-wingmen-market, PLAN-career-zeppelin-travel, PLAN-career-full-board and PLAN-career-living-sky); their at-the-controls checks are PLAN-career-logbook E54's batch. In progress: [`docs/PLAN-career-logbook.md`](docs/PLAN-career-logbook.md), the career's screens redrawn at 16:9 in the chart-table design. Next: [`docs/PLAN-career-legends-coop.md`](docs/PLAN-career-legends-coop.md), career mode phase 6 (the Legends acts, co-op guests, the career options and Ironman), written and not started. Trains on the generated rails (#496, PLAN-trains) are closed: the train defence and train attack jobs on the railed biomes; the train rescue job is #604. Authored scenarios are in: [`docs/guides/scenario-editor.md`](docs/guides/scenario-editor.md) is how to make one (`--scenario-editor`).
 
-Campaign mission editing is active on `feature/campaign-mission-editor`; next add typed
-precipitation editing, then run the complete **`.\scripts\RunTests.ps1`** before merge.
+Campaign mission editing (`feature/campaign-mission-editor`), active plan: [`EDITORPLAN.md`](EDITORPLAN.md), next item A1 typed precipitation editing.
+Run the complete **`.\scripts\RunTests.ps1`** before merging the editor branch.
