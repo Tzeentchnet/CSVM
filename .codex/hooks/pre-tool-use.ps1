@@ -22,7 +22,8 @@ if (-not $command) { exit 0 }
 $here = git rev-parse --show-toplevel 2>$null
 if (-not $here) { exit 0 }
 
-# No direct Godot launch from an agent command; the decision is CheckGodotCommand.ps1's.
+# No direct scripted Godot launch from an agent command; CheckGodotCommand.ps1 allows explicit
+# interactive editor launches.
 $godot = Join-Path $here 'scripts/CheckGodotCommand.ps1'
 if (Test-Path -LiteralPath $godot -PathType Leaf) {
     & $godot -Command $command

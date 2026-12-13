@@ -32,7 +32,7 @@ const GATES: Gate[] = [
   {
     script: "CheckGodotCommand.ps1",
     reason: "direct Godot launch",
-    fallback: "Launch Godot through scripts/RunProbe.ps1",
+    fallback: "Launch scripted Godot runs through scripts/RunProbe.ps1",
     timeout: 15000,
     level: "error",
   },

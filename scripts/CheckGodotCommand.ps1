@@ -1,10 +1,12 @@
 #!/usr/bin/env pwsh
 # The Godot guard every harness's pre-tool hook calls, for the Bash and the PowerShell tool alike:
 # an agent shell command must not invoke the Godot binary (Godot_v4*.exe on Windows,
-# Godot_v4*.x86_64 on Linux) directly. A direct launch
+# Godot_v4*.x86_64 on Linux) directly for a scripted session. A direct launch
 # bypasses the memory ledger's admission (MemoryLedgerCore.ps1), the hidden desktop and the run's
 # job object; RunProbe.ps1 is the same launch with all three. The engine still registers a launch
 # that slips past this guard, so the others' admissions count it, but nothing can make it wait.
+# Explicit editor launches are allowed because the interactive editor cannot run on the hidden
+# desktop.
 #
 # Only an invocation is blocked: the binary's path at the start of a statement (unquoted, or after
 # the call operator), or as what Start-Process, Process::Start or cmd /c runs; in a POSIX shell also
@@ -39,8 +41,12 @@ function Test-GodotInvocation {
         if ($before -match '(^|\s)\w+=[^\s"'']*$') { continue }
         $before = $before -replace '(["''][^"'']*|[^\s"'']*)$', ''
         $before = $before.Trim()
-        # An editor import (CheckUidSidecars.ps1's .uid fix) builds no session and is let through.
         $after = [regex]::Split($CommandLine.Substring($m.Index + $m.Length), '&&|\|\||[;|\r\n]')[0]
+        # A visible, interactive editor needs the user's desktop. Keep --editor before Godot's
+        # application-argument separator; --editor after it is only an application argument.
+        $engineArgs = [regex]::Split($after, '\s--\s', 2)[0]
+        if ($engineArgs -match '(^|\s|["''])--editor(?=["'']|\s|,|$)') { continue }
+        # An editor import (CheckUidSidecars.ps1's .uid fix) builds no session and is let through.
         if ($after -match '(^|\s)--import\b') { continue }
         if (($before -eq '' -and -not $quoted) -or $before -match '^(&|\.)$' -or
             $before -match '(^|\s)(Start-Process|saps|start)(\s+-FilePath)?$' -or
@@ -69,6 +75,9 @@ if ($SelfTest) {
         @("[System.Diagnostics.Process]::Start('$exe', '--path CSVM')", $true),
         @("cmd /c $exe --path CSVM", $true),
         @("git status && $exe --det", $true),
+        @("& '$exe' --editor --path Z:\CSVM\CSVM", $false),
+        @("Start-Process -FilePath '$exe' -ArgumentList '--editor','--path','CSVM'", $false),
+        @("& '$exe' --path CSVM -- --editor", $true),
         @("Test-Path '$exe'", $false),
         @("Get-Process Godot_v4.7-stable_mono_win64 -ErrorAction SilentlyContinue", $false),
         @("Get-CimInstance Win32_Process -Filter `"Name LIKE 'Godot_v4%.exe'`"", $false),
@@ -113,7 +122,7 @@ if (-not $Command -and [Console]::IsInputRedirected) {
 }
 if (-not $Command) { exit 0 }
 if (-not (Test-GodotInvocation -CommandLine $Command)) { exit 0 }
-[Console]::Error.WriteLine('BLOCKED: this command runs the Godot binary directly. Launch it through .\scripts\RunProbe.ps1 <user args>')
+[Console]::Error.WriteLine('BLOCKED: a scripted Godot launch must use .\scripts\RunProbe.ps1 <user args>; explicit --editor launches are allowed.')
 [Console]::Error.WriteLine('(or .\scripts\RunTests.ps1), which admits it against the machine-wide memory ledger, runs it on the')
 [Console]::Error.WriteLine('hidden desktop and joins it to the run job. See docs/tooling.md, "The memory ledger".')
 exit 2
