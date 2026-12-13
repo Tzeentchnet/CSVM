@@ -685,8 +685,7 @@ manifest, and the shared-scope FILE gate (`ListedSharedFiles`, reported as `Shar
 Whatever survives is deduplicated on the (`NAME`, `ANIMATION_NAME`) pair in `Add`, compiled winning
 because the archives load first, and the winner takes over the twin's reader-only `PERSIST_LOG`.
 `Load`'s `admit` names admit their shared-scope call closure past the file gate (a career sortie's Pandora hookup, which no `IA1` lists); with `admitArchive`, another mission's compiled `mis_anim`, the closure that archive carries loads compiled first, with its SI scripts, and the reader form only fills what it lacks. The archive's other definitions with a RESET_STATE stay out of the program as `AdmittedResets`, which `AnimRuntime.ApplyAdmittedResetsWithin` applies within one subtree with the resets of named loaded definitions (the career's Pandora, stowed as its mooring mission leaves it, its admitted broadside deploys included); `ApplyResetsWithin` does the same for any mission's definitions (a career raid's transport, posed as its own mission leaves it). Which world ENTITIES a mission shows is `MissionSetup.cs` plus the interp boot script. Scope rules: [../formats/anim-definitions.md](../formats/anim-definitions.md), "Mission library scope".
-`LoadForInspection` shares `Load`'s lookup and gates without the `PERSIST_LOG` merge, so it leaves
-compiled inputs unchanged and never builds a runtime-ready program; the campaign editor reads it.
+`LoadForInspection` shares `Load`'s lookup and gates without the `PERSIST_LOG` merge, so it leaves compiled inputs unchanged and never builds a runtime-ready program; the campaign editor reads it.
 
 ## src/Mech3/TextureCycler.cs
 Runs the gamez material `cycle` flipbooks (water, surf, wakes, crowds) by swapping `albedo_tex`;
